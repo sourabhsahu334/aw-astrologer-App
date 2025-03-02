@@ -1,0 +1,86 @@
+{
+  "project_info": {
+    "project_number": "324286603183",
+    "project_id": "astro-d96c1",
+    "storage_bucket": "astro-d96c1.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:324286603183:android:f2bc8cfe3e6d67159e195a",
+        "android_client_info": {
+          "package_name": "com.VAastrolger"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCFe0qJ6uoipPYdvdF33fWPfMR53qamW5U"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:324286603183:android:534bfae338f546989e195a",
+        "android_client_info": {
+          "package_name": "com.VaidicAstro"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCFe0qJ6uoipPYdvdF33fWPfMR53qamW5U"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:324286603183:android:7f24a9c7adfdbd159e195a",
+        "android_client_info": {
+          "package_name": "com.astro"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCFe0qJ6uoipPYdvdF33fWPfMR53qamW5U"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:324286603183:android:1dbdc126951967f19e195a",
+        "android_client_info": {
+          "package_name": "com.awastrolger"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCFe0qJ6uoipPYdvdF33fWPfMR53qamW5U"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

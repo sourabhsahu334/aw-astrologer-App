@@ -1,4 +1,4 @@
-package com.vaastrolger
+package com.VAastrolger
 
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate

@@ -1,4 +1,4 @@
-package com.vaastrolger
+package com.VAastrolger
 
 import android.app.Application
 import com.facebook.react.PackageList
