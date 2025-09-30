@@ -8,6 +8,7 @@ import {StarIcon} from 'react-native-heroicons/solid';
 import Loader from '../component/Loader';
 import Nodatafound from '../component/Nodatafound';
 import Backheader from '../Backheader';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const Review = () => {
   const [Data, setData] = useState([]);
@@ -15,11 +16,14 @@ const Review = () => {
   const {User} = useContext(UserAuthContext);
   const getReview = async () => {
     setLoading(true);
+    const value = await AsyncStorage.getItem('userId');
+
     const response = await fetch(
-      Global.BASE_URL + `astrologerReview&astrologerId=${User}`,
+      Global.BASE_URL + `astrologerReview&astrologerId=${value}`,
     );
     const data = await response.json();
     setData(data.response);
+    console.log(data?.response,"res")
     setLoading(false);
   };
   useEffect(() => {
@@ -74,7 +78,7 @@ const Review = () => {
                     <View style={{marginLeft: 40}}>
                       <View
                         style={{
-                          width: '40%',
+                          width: '90%',
                           flexDirection: 'row',
                           justifyContent: 'space-between',
                           alignItems: 'center',
@@ -120,7 +124,7 @@ const Review = () => {
                       </View>
                       <Text
                         style={{
-                          width: '45%',
+                          // width: '45%',
                           fontSize: 12,
                           fontFamily: Family.Medium,
                           color: Colors.gray,

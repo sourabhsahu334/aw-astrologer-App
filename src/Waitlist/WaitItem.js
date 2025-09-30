@@ -83,11 +83,19 @@ const WaitItem = ({ item, navigation, getDoucumentId, getWaitList }) => {
       );
 
       const type = item?.type;
-      const roomid = item?.roomId;
-      const userid = 1; // Replace with actual user id if needed
+      const roomId = item?.roomId;
+      const userId = 1; // Replace with actual user id if needed
+      // navigation.navigate("ChatScreen", { RoomId: roomid, userid: userid });
 
       // Show modal after starting
-      setModalVisible(true);
+      // setModalVisible(true);
+      if (type === 'call') {
+        navigation.navigate("CallScreen", { RoomId: roomId, userid: userId });
+      } else if (type === 'video') {
+        navigation.navigate("VideoScreen", { RoomId: roomId, userid: userId });
+      } else if (type === "chat") {
+        navigation.navigate("ChatScreen", { RoomId: roomId, userid: userId });
+      }
 
     } catch (error) {
       console.log('Error in onaccept:', error);

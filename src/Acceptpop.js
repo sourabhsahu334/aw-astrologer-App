@@ -83,6 +83,7 @@ const Acceptpop = ({ route, navigation }) => {
 
       await axios.get(`https://vaidikworldastrology.com/api/astrologer.php?method=astrologerOngoing&astrologerId=${astrologerId}&ongoing=1`);
       await sendNotification(token, roomId, astrologerId, myOwnToken, type, docid, myData?.name);
+      // return navigation.navigate("VideoScreen", { RoomId: roomId, userid: userId });
 
       if (type === 'call') {
         navigation.navigate("CallScreen", { RoomId: roomId, userid: userId });
@@ -95,6 +96,8 @@ const Acceptpop = ({ route, navigation }) => {
       console.error('Error accepting request:', error);
     } finally {
       setLoading(false);
+      // navigation.navigate("ChatScreen", );
+
     }
   };
 

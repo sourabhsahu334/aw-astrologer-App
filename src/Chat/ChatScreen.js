@@ -10,6 +10,7 @@ import {
   FlatList,
   KeyboardAvoidingView,
   Platform,
+  BackHandler,
 } from 'react-native';
 import firestore from '@react-native-firebase/firestore';
 import { UserAuthContext } from '../Context/UserAuthContext';
@@ -23,8 +24,10 @@ import { http } from '../utils/AxiosInstance';
 import { RenderIcon } from '../component/RenderIcon';
 import theme from '../utils/theme';
 import { io } from 'socket.io-client';
+import { navigate } from '../../App';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const socket = io('http://64.227.136.122:4000/');
+const socket = io('https://chat.nakhradekho.com/');
 
 const ChatScreen = ({ navigation, route }) => {
   const [messages, setMessages] = useState([]);
@@ -32,13 +35,13 @@ const ChatScreen = ({ navigation, route }) => {
   const [isInputDisabled, setisInputDisabled] = useState(false);
   const [modal, setmodal] = useState(false);
   const userId = route?.params?.userid;
-  const RoomId = route?.params?.RoomId || 'roomid1256';
+  const RoomId = route?.params?.RoomId || 'roomid12';
   const [data, setData] = useState();
   const Navigation = useNavigation();
-  const [welcomeMessageSent, setWelcomeMessageSent] = useState(false);
   const typingTimeoutRef = useRef(null);
   const [typing, setTyping] = useState(false);
   const [inputText, setInputText] = useState('');
+  const flatListRef = useRef(null);
 
   useEffect(() => {
     socket.emit('join', RoomId);
@@ -56,7 +59,7 @@ const ChatScreen = ({ navigation, route }) => {
     };
   }, [RoomId, userId]);
 
-  const handleSend = () => {
+  const handleSend = async () => {
     if (inputText.trim()) {
       const newMessage = {
         _id: Date.now().toString(),
@@ -68,9 +71,20 @@ const ChatScreen = ({ navigation, route }) => {
         .collection('Room')
         .doc(RoomId)
         .collection('Message')
-        .add({ ...newMessage, createdAt: firestore.FieldValue.serverTimestamp() });
-      socket.emit('stop-typing', RoomId, userId);
-      setInputText('');
+        .add({ ...newMessage, createdAt: firestore.FieldValue.serverTimestamp() }).then(async (re) => {
+          socket.emit('stop-typing', RoomId, userId);
+          setInputText('');
+          const snapshot = await firestore().collection('Room').doc(RoomId).collection('Message').orderBy('createdAt', 'asc').get();
+          const allMessages = snapshot.docs.map((snap) => {
+            const data = snap.data();
+            return {
+              _id: snap.id,
+              ...data,
+              createdAt: data.createdAt?.toDate() || new Date(),
+            };
+          });
+          setMessages(allMessages);
+        });
     }
   };
 
@@ -90,26 +104,33 @@ const ChatScreen = ({ navigation, route }) => {
   };
 
   useEffect(() => {
-    if (data && !welcomeMessageSent) {
-      const welcomeMessageData = {
-        _id: '1',
-        text: `name: ${data.name}, gender: ${data.gender}, DOB: ${data?.dob}, TOB: ${data?.tob}, Place of birth: ${data?.placeOfBirth}`,
-        createdAt: new Date(),
-        user: { _id: 2, name: 'Vedic Astro' },
-      };
-      firestore()
-        .collection('Room')
-        .doc(RoomId)
-        .collection('Message')
-        .add({ ...welcomeMessageData, createdAt: firestore.FieldValue.serverTimestamp() });
-      setWelcomeMessageSent(true);
-    }
-  }, [data, welcomeMessageSent, RoomId]);
+    const checkAndSendWelcomeMessage = async () => {
+      const welcomeMessageSent = await AsyncStorage.getItem(`welcomeMessageSent_${RoomId}`);
+      if (data && !welcomeMessageSent) {
+        const welcomeMessageData = {
+          _id: '1',
+          text: `name: ${data.name}, gender: ${data.gender}, DOB: ${data?.dob}, TOB: ${data?.tob}, Place of birth: ${data?.pob}`,
+          createdAt: new Date(),
+          user: { _id: 2, name: 'Vedic Astro' },
+        };
+        await firestore()
+          .collection('Room')
+          .doc(RoomId)
+          .collection('Message')
+          .add({ ...welcomeMessageData, createdAt: firestore.FieldValue.serverTimestamp() });
+        await AsyncStorage.setItem(`welcomeMessageSent_${RoomId}`, 'true');
+      }
+    };
+
+    checkAndSendWelcomeMessage();
+  }, [data, RoomId]);
+
+  useEffect(() => {
+    getProfile();
+  }, []);
 
   useEffect(() => {
     if (!RoomId) return;
-    getProfile();
-    console.log("Subscribing to RoomId:", RoomId);
 
     const unsubscribeMessages = firestore()
       .collection('Room')
@@ -142,6 +163,71 @@ const ChatScreen = ({ navigation, route }) => {
     };
   }, [RoomId]);
 
+  const fetchDataWithRetry = async (retries = 3) => {
+    for (let i = 0; i < retries; i++) {
+      console.log(i);
+      try {
+        const snapshot = await firestore().collection('Room').doc(RoomId).collection('Message').orderBy('createdAt', 'asc').get();
+        const allMessages = snapshot.docs.map((snap) => {
+          const data = snap.data();
+          return {
+            _id: snap.id,
+            ...data,
+            createdAt: data.createdAt?.toDate() || new Date(),
+          };
+        });
+        setMessages(allMessages);
+        break;
+      } catch (error) {
+        console.error('Firestore error:', error);
+        if (i < retries - 1) {
+          await new Promise((resolve) => setTimeout(resolve, 1000)); // Wait before retrying
+        } else {
+          throw error;
+        }
+      }
+    }
+  };
+
+  const fetchChatStatusWithRetry2 = async (retries = 3) => {
+    for (let i = 0; i < retries; i++) {
+      try {
+        const unsubscribeStatus = firestore()
+          .collection('Room')
+          .doc(RoomId)
+          .onSnapshot((documentSnapshot) => {
+            if (documentSnapshot.exists) {
+              const { chatStatus } = documentSnapshot.data();
+              if (chatStatus === 'completed') {
+                setisInputDisabled(true);
+              }
+            }
+          });
+        return unsubscribeStatus;
+      } catch (error) {
+        console.error('Firestore error:', error);
+        if (i < retries - 1) {
+          await new Promise((resolve) => setTimeout(resolve, 1000)); // Wait before retrying
+        } else {
+          throw error;
+        }
+      }
+    }
+  };
+
+  // useEffect(()=>{
+
+  // },[roomId])
+
+  useEffect(() => {
+    if (!RoomId) return;
+    setInterval(() => {
+      fetchDataWithRetry();
+      fetchChatStatusWithRetry2();
+    }, 2000);
+  
+  }, [RoomId, typing]);
+
   useEffect(() => {
     if (!RoomId) return;
 
@@ -162,12 +248,19 @@ const ChatScreen = ({ navigation, route }) => {
 
   const getProfile = async () => {
     try {
-      const { data } = await axios.get(`https://vaidikworldastrology.com/api/activity.php?method=myProfile&userId=${userId || 10}`);
-      setData(data.response);
+      const response = await http.get('/', {
+        params: {
+          method: 'viewKundli',
+          roomId: RoomId,
+        },
+      });
+      setData(response?.data?.response);
     } catch (error) {
       console.log(error);
     }
   };
+
+  const [kundalimodal, setKundalimodal] = useState(false);
 
   const viewkundli = async () => {
     try {
@@ -178,7 +271,7 @@ const ChatScreen = ({ navigation, route }) => {
         },
       });
       const data = response.data;
-      navigation.navigate('ViewKundli', {
+      navigate('ViewKundli', {
         name: data.response.name,
         gender: data.response.gender,
         dob: data.response.dob,
@@ -186,11 +279,30 @@ const ChatScreen = ({ navigation, route }) => {
         pob: data.response.pob,
         lat: data.response.lat,
         lon: data.response.lon,
+        type: 'chat',
+        roomId: RoomId,
+        userId: userId,
       });
     } catch (error) {
       console.log(error, 'kundli view error');
     }
   };
+
+  useEffect(() => {
+    const backAction = () => {
+      if (!modal) {
+        navigation.navigate('Home');
+      }
+      return true; // This prevents default back behavior
+    };
+
+    const backHandler = BackHandler.addEventListener(
+      'hardwareBackPress',
+      backAction
+    );
+
+    return () => backHandler.remove();
+  }, [navigation]);
 
   const renderInputToolbar = () => {
     return isInputDisabled ? (
@@ -215,7 +327,7 @@ const ChatScreen = ({ navigation, route }) => {
   };
 
   const renderMessage = ({ item }) => {
-    const isCurrentUser = item.user._id === User;
+    const isCurrentUser = item.user?._id === User;
     return (
       <View style={[styles.messageContainer, isCurrentUser ? styles.rightMessage : styles.leftMessage]}>
         <Text style={[styles.messageText, isCurrentUser ? styles.rightMessageText : styles.leftMessageText]}>
@@ -227,6 +339,12 @@ const ChatScreen = ({ navigation, route }) => {
       </View>
     );
   };
+
+  useEffect(() => {
+    if (flatListRef.current) {
+      flatListRef.current.scrollToEnd({ animated: true });
+    }
+  }, [messages]);
 
   return (
     <>
@@ -248,17 +366,19 @@ const ChatScreen = ({ navigation, route }) => {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.container}
       >
-       <View style={{flex:1}}>
-       <FlatList
-          data={messages}
-          renderItem={renderMessage}
-          keyExtractor={(item) => item._id}
-          contentContainerStyle={styles.messagesContainer}
-        />
-        {renderInputToolbar()}
-       </View>
+        <View style={{ flex: 1 }}>
+          <FlatList
+            ref={flatListRef}
+            data={messages}
+            renderItem={renderMessage}
+            keyExtractor={(item) => item?._id}
+            contentContainerStyle={styles.messagesContainer}
+            onContentSizeChange={() => flatListRef.current.scrollToEnd({ animated: true })}
+          />
+          {renderInputToolbar()}
+        </View>
       </KeyboardAvoidingView>
-      <Modal animationType="slide" transparent={true} visible={modal} onRequestClose={() => {}}>
+      <Modal animationType="slide" transparent={true} visible={modal} onRequestClose={() => { }}>
         <View style={styles.centeredView}>
           <View style={styles.modalView}>
             <TouchableOpacity onPress={() => setmodal(false)} style={styles.closeButton}>
@@ -346,7 +466,7 @@ const styles = StyleSheet.create({
   },
   leftMessage: {
     alignSelf: 'flex-start',
-    backgroundColor: Colors.light,
+    backgroundColor: 'rgba(0,0,0,.1)',
   },
   messageText: {
     fontSize: 16,
@@ -374,6 +494,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'white',
     borderTopWidth: 1,
     borderTopColor: '#ddd',
+    marginBottom: 30,
   },
   input: {
     flex: 1,
@@ -382,7 +503,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#ddd',
     marginRight: 10,
-    paddingVertical: 10,
+    paddingBottom: 10,
     color: 'black',
   },
   sendButton: {

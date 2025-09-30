@@ -7,7 +7,8 @@ import {
   Text, 
   Alert, 
   Dimensions, 
-  Modal 
+  Modal, 
+  BackHandler
 } from 'react-native';
 import { 
   RTCPeerConnection, 
@@ -27,9 +28,11 @@ import Header from './component/Header';
 import { globalStyles } from './utils/GlobalStyles';
 import theme from './utils/theme';
 import axios from 'axios';
+import KundliDetails from './KundaliModal';
+import { CustomButton } from './component/CustomButton';
 
 // Configuration Constants
-const SOCKET_URL = 'http://64.227.136.122:4000/';
+const SOCKET_URL = 'https://chat.nakhradekho.com/'
 const { width, height } = Dimensions.get('window');
 
 // ICE Server Configuration
@@ -62,9 +65,12 @@ const VideoSocket = ({ route, navigation }) => {
   const [remoteStream, setRemoteStream] = useState(null);
   const [roomId, setRoomId] = useState(route?.params?.RoomId || 'roomid123');
   const [modal, setModal] = useState(true);
+  const [showkundali,setShowkundali]=useState(false)
+  const [kundali,setKundali]=useState({})
   const [isSpeakerOn, setIsSpeakerOn] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState('Connecting');
   const [userData, setUserData] = useState(null);
+  const [wait,setWait]=useState(6)
   const userId = route?.params?.userid
 
   // Refs
@@ -78,10 +84,25 @@ const VideoSocket = ({ route, navigation }) => {
 
   const socketRef = useRef(null);
   const peerConnectionRef = useRef(null);
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setWait((prevWait) => {
+        if (prevWait > 0) {
+          console.log(prevWait);
+          return prevWait - 1;
+        }
+        return prevWait;
+      });
+    }, 1000);
+  
+    // Cleanup interval on component unmount
+    return () => clearInterval(interval);
+  }, []);
 
   // Initialize Socket and Peer Connection
   useEffect(() => {
     // Initialize socket
+    console.log('sdf')
     socketRef.current = io(SOCKET_URL);
 
     // Initialize peer connection
@@ -243,25 +264,32 @@ const VideoSocket = ({ route, navigation }) => {
   };
 
   // Reconnect Peer Connection
-  const reconnectPeerConnection = () => {
-    // Close existing connection
+  const reconnectPeerConnection = async () => {
+    // Close the old connection
     if (peerConnectionRef.current) {
       peerConnectionRef.current.close();
     }
-
-    // Recreate peer connection
-    peerConnectionRef.current = new RTCPeerConnection(ICE_SERVERS);
     
-    // Reattach tracks and listeners
+    // Create a new peer connection and set up listeners
+    peerConnectionRef.current = new RTCPeerConnection(ICE_SERVERS);
     setupPeerConnectionListeners();
-    if (localStream) {
-      localStream.getTracks().forEach(track => {
-        peerConnectionRef.current.addTrack(track, localStream);
+    
+    // Reinitialize the local stream (get fresh audio and video tracks)
+    try {
+      const newStream = await mediaDevices.getUserMedia({ audio: true, video: true });
+      setLocalStream(newStream);
+      
+      // Add both audio and video tracks to the peer connection
+      newStream.getTracks().forEach(track => {
+        console.log(`Adding track: ${track.kind}`); // Debugging line
+        peerConnectionRef.current.addTrack(track, newStream);
       });
+      
+      // Reinitiate the call after reattaching fresh tracks
+      initiateCall();
+    } catch (error) {
+      console.error('Error reinitializing local stream:', error);
     }
-
-    // Reinitiate connection
-    initiateCall();
   };
 
   // Handle User Left
@@ -305,6 +333,37 @@ const VideoSocket = ({ route, navigation }) => {
     setIsSpeakerOn(newSpeakerState);
     InCallManager.setSpeakerphoneOn(newSpeakerState);
   };
+  
+  useEffect(() => {
+    const backAction = () => {
+      Alert.alert(
+        "End Call",
+        "Do you want to end this call?",
+        [
+          {
+            text: "Cancel",
+            onPress: () => null,
+            style: "cancel",
+          },
+          {
+            text: "Yes",
+            onPress: async() => {
+              await cleanupConnection()
+              navigation.goBack()}, // Navigate back if confirmed
+          },
+        ]
+      );
+      return true; // Prevents default back action
+    };
+  
+    const backHandler = BackHandler.addEventListener(
+      'hardwareBackPress',
+      backAction
+    );
+  
+    return () => backHandler.remove();
+  }, [navigation]);
+  
 
   // View Kundli
   const viewKundli = async () => {
@@ -313,7 +372,9 @@ const VideoSocket = ({ route, navigation }) => {
         Global.BASE_URL + `viewKundli&roomId=${roomId}&type="call`
       );
       const data = await response.json();
-      
+      setKundali(data)
+      setShowkundali(true)
+      return
       navigation.navigate('ViewKundli', {
         name: data.response.name,
         gender: data.response.gender,
@@ -335,7 +396,8 @@ const VideoSocket = ({ route, navigation }) => {
         <Text style={globalStyles.text}>
           {userData?.name || 'Connecting...'}
         </Text>
-        <Button title="View Kundli" onPress={viewKundli} />
+        <CustomButton style={{height:38}} text={'View Kundli'} width={'40%'} onPressfuntion={()=>viewKundli()}/>
+        {/* <Button title="View Kundli" onPress={viewKundli} /> */}
       </View>
 
       {/* Connection Status */}
@@ -358,12 +420,13 @@ const VideoSocket = ({ route, navigation }) => {
           style={styles.remoteStream} 
         />
       )}
- {connectionStatus!=="Connected"&&<TouchableOpacity 
+      {/* {connectionStatus!=="Connected"&&} */}
+ {connectionStatus!=="Connected"&&(!wait?<TouchableOpacity 
           onPress={initiateCall} 
           style={styles.startCallButton}
         >
-          <Text style={styles.buttonText}>Start Call</Text>
-        </TouchableOpacity>}
+          <Text style={styles.buttonText}>Click Here On Start Call</Text>
+        </TouchableOpacity>:<Text style={[globalStyles.text,{color:'white',marginRight:'auto',marginLeft:'auto',marginTop:'auto',marginBottom:'auto',}]}>Waiting for user to join</Text>)}
       {/* Call Controls */}
       <View style={styles.controlsContainer}>
        
@@ -415,6 +478,14 @@ const VideoSocket = ({ route, navigation }) => {
           </View>
         </View>
       </Modal>
+      <Modal 
+       transparent={true} 
+       visible={showkundali} 
+       onRequestClose={() => setShowkundali(false)}>
+        {kundali?.response?.dob&&
+                <KundliDetails modal={showkundali} lat={kundali?.response?.lat} gender={kundali?.response?.gender}lon={kundali?.response?.lon} setModal={setShowkundali} name={kundali.response?.name} dob={kundali?.response?.dob} pob={kundali?.response?.pob} tob={kundali?.response?.tob}/>
+}
+      </Modal>
     </View>
   );
 };
@@ -462,7 +533,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 5,
     marginHorizontal: 10,
-    marginTop:'auto',marginBottom:'auto',height:200,width:200,borderRadius:100,justifyContent:'center',alignItems:'center',marginRight:'auto',marginLeft:'auto'
+    height:200,width:200,borderRadius:100,justifyContent:'center',alignItems:'center',position:'absolute',top:200,left:70
   },
   buttonText: {
     color: 'white',

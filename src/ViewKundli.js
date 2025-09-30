@@ -7,6 +7,7 @@ import {
   FlatList,
   ActivityIndicator,
   Switch,
+  BackHandler,
 } from 'react-native';
 import React, { useEffect, useState } from 'react';
 import { ApiCall, ApiCall2, ApiCall3 } from './ApiCall';
@@ -35,7 +36,24 @@ const KundliDetails = ({ navigation, route }) => {
   const [DivisionalSelect, setDivisionalSelect] = useState(1);
   const [lang,setLang]=useState('hi');
   const [isHindi, setIsHindi] = useState(false);  // Toggle state for Hindi
+  useEffect(() => {
+    const backAction = () => {
+      if(route?.params?.type=='chat'){
+        navigation.navigate('ChatScreen',{RoomId:route?.params?.roomId,userid:route?.params?.userId});
 
+      }else{
+        navigation.goBack()
+      }
+      return true; // This prevents default back behavior
+    };
+  
+    const backHandler = BackHandler.addEventListener(
+      'hardwareBackPress',
+      backAction
+    );
+  
+    return () => backHandler.remove();
+  }, [navigation]);
   // Function to toggle between languages
   const toggleLanguage = () => {
     setIsHindi(previousState => !previousState);
@@ -50,7 +68,7 @@ const KundliDetails = ({ navigation, route }) => {
   const lat = route.params.lat;
   const lon = route.params.lon;
 
-  const dateParts = DOB.split('/');
+  const dateParts =DOB?.includes('/') ?DOB?.split('/'):DOB?.split('-')
   const day = dateParts[0];
   const month = dateParts[1];
   const year = dateParts[2];
@@ -91,7 +109,7 @@ const KundliDetails = ({ navigation, route }) => {
   const [D45, setD45] = useState([]);
   const [D60, setD60] = useState([]);
 
-  const timeParts = TOB.split(':');
+  const timeParts = TOB?.split(':');
   const hour = timeParts[0];
   const minute = timeParts[1];
 

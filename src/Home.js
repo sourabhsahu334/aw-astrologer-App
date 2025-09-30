@@ -19,6 +19,7 @@ import Global from './Utitlies/Global';
 import theme from './utils/theme';
 import Splash from './MainScreen/Splash';
 import { http } from './utils/AxiosInstance';
+import axios from 'axios';
 
 const Home = () => {
   const [isVoice, setisVoice] = useState(false);
@@ -34,6 +35,8 @@ const Home = () => {
   const checkUser = async () => {
     try {
       const value = await AsyncStorage.getItem('userId');
+      // const da= await axios.get('https://chat.nakhradekho.com/');
+      // console.log(da?.data,"da")
       if (value == null) {
         navigation.navigate('Onboarding');
       } else {
@@ -291,11 +294,11 @@ const Home = () => {
             img={require('../assets/images/chat.png')}
             action={() => navigation.navigate('ChatHistory')}
           />
-          {/* <Card
+          <Card
             name={'Wait List'}
             img={require('../assets/images/waiting.png')}
             action={() => navigation.navigate('Waitlist')}
-          /> */}
+          />
           <Card
             name={'Wallet'}
             img={require('../assets/images/wallet.png')}
